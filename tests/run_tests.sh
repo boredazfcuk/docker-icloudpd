@@ -325,5 +325,68 @@ assert_equals "download_photos: skip_download is not flagged" \
 unset FAKE_OUTPUT FAKE_EXIT
 rm -f /opt/icloudpd/bin/icloudpd /tmp/icloudpd/icloudpd_sync.log /tmp/icloudpd/icloudpd_download_exit_code /tmp/icloudpd/icloudpd_download_error
 
+##### reauth.sh: preserve cookies on failed re-authentication ######
+
+script_under_test="./reauth.sh"
+eval "$(extract_function run_as)"
+eval "$(extract_function backup_cookies)"
+eval "$(extract_function restore_cookies)"
+eval "$(extract_function discard_cookie_backups)"
+eval "$(extract_function reauth_user)"
+script_under_test="./sync-icloud.sh"
+
+config_dir="$(mktemp -d)"
+user="root"; apple_id="user@example.com"; cookie_file="userexamplecom"; auth_domain="com"
+mkdir -p /tmp/icloudpd /opt/icloudpd/bin
+printf '#!/bin/ash\nprintf "%%b\\n" "${FAKE_OUTPUT}"\nif [ -n "${FAKE_WRITE_COOKIES:-}" ]; then\n   printf "new-cookie" > "${config_dir}/${cookie_file}"\n   printf "new-session" > "${config_dir}/${cookie_file}.session"\nfi\nexit "${FAKE_EXIT}"\n' > /opt/icloudpd/bin/icloudpd
+chmod 755 /opt/icloudpd/bin/icloudpd
+export config_dir cookie_file
+
+# Failure with non-zero exit (e.g. -900007): partial cookies written by iCloudPD must not replace existing ones
+printf 'valid-cookie' > "${config_dir}/${cookie_file}"
+printf 'valid-session' > "${config_dir}/${cookie_file}.session"
+export FAKE_OUTPUT="ERROR Failed to initiate srp authentication" FAKE_EXIT=1 FAKE_WRITE_COOKIES=1
+reauth_rc=0
+reauth_user >/dev/null 2>&1 || reauth_rc=$?
+assert_equals "reauth_user: non-zero iCloudPD exit propagates failure" "${reauth_rc}" "1"
+assert_equals "reauth_user: restores previous cookie after failed auth" \
+   "$(cat "${config_dir}/${cookie_file}")" "valid-cookie"
+assert_equals "reauth_user: restores previous session after failed auth" \
+   "$(cat "${config_dir}/${cookie_file}.session")" "valid-session"
+assert_equals "reauth_user: leaves no cookie backup file behind after restore" \
+   "$([ -e "${config_dir}/${cookie_file}.pre-reauth" ] && echo present || echo absent)" "absent"
+
+# Exit 0 without completion line (like release binary handled error): still treated as failure and restored
+printf 'valid-cookie' > "${config_dir}/${cookie_file}"
+printf 'valid-session' > "${config_dir}/${cookie_file}.session"
+export FAKE_OUTPUT="ERROR Some handled error" FAKE_EXIT=0 FAKE_WRITE_COOKIES=1
+reauth_rc=0
+reauth_user >/dev/null 2>&1 || reauth_rc=$?
+assert_equals "reauth_user: exit 0 without completion line is treated as failure" "${reauth_rc}" "1"
+assert_equals "reauth_user: restores cookie when completion line is missing" \
+   "$(cat "${config_dir}/${cookie_file}")" "valid-cookie"
+
+# Failed attempt with no prior cookies removes partial unauthenticated files
+rm -f "${config_dir}/${cookie_file}" "${config_dir}/${cookie_file}.session"
+export FAKE_OUTPUT="ERROR Failed" FAKE_EXIT=1 FAKE_WRITE_COOKIES=1
+reauth_user >/dev/null 2>&1 || true
+assert_equals "reauth_user: removes partial cookie when no backup existed" \
+   "$([ -e "${config_dir}/${cookie_file}" ] && echo present || echo absent)" "absent"
+
+# Success replaces old cookies and cleans up backups
+printf 'old-cookie' > "${config_dir}/${cookie_file}"
+printf 'old-session' > "${config_dir}/${cookie_file}.session"
+export FAKE_OUTPUT="2026-12-08 23:40:55 INFO     Authentication completed successfully" FAKE_EXIT=0 FAKE_WRITE_COOKIES=1
+reauth_rc=0
+reauth_user >/dev/null 2>&1 || reauth_rc=$?
+assert_equals "reauth_user: returns 0 on successful authentication" "${reauth_rc}" "0"
+assert_equals "reauth_user: keeps new cookie on success" \
+   "$(cat "${config_dir}/${cookie_file}")" "new-cookie"
+assert_equals "reauth_user: removes cookie backup on success" \
+   "$([ -e "${config_dir}/${cookie_file}.pre-reauth" ] && echo present || echo absent)" "absent"
+
+rm -rf /opt/icloudpd/bin/icloudpd "${config_dir}" /tmp/icloudpd/reauth.log /tmp/icloudpd/reauth_exit_code
+unset FAKE_OUTPUT FAKE_EXIT FAKE_WRITE_COOKIES config_dir cookie_file
+
 printf '\n%s test(s), %s failure(s)\n' "${tests_run}" "${tests_failed}"
 [ "${tests_failed}" -eq 0 ]
