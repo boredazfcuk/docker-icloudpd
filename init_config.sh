@@ -122,6 +122,7 @@ write_variable media_id_download
 write_variable media_id_expiration
 write_variable media_id_startup
 write_variable media_id_warning
+write_variable mfa_no_auto_push false
 write_variable msmtp_args --tls-starttls=off
 write_variable msmtp_auth on
 write_variable msmtp_from

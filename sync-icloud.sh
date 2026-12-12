@@ -639,6 +639,12 @@ configure_password()
 
 generate_cookie()
 {
+   local mfa_options
+   mfa_options=""
+   if [ "${mfa_no_auto_push}" = "true" ]
+   then
+      mfa_options="--mfa-no-auto-push"
+   fi
    if [ -f "/config/${cookie_file}" ]
    then
       mv "/config/${cookie_file}" "/config/${cookie_file}.bak"
@@ -648,7 +654,7 @@ generate_cookie()
       mv "/config/${cookie_file}.session" "/config/${cookie_file}session.bak"
    fi
    log_debug "Generate ${authentication_type} cookie using password stored in keyring file"
-   run_as "/opt/icloudpd/bin/icloudpd --username ${apple_id} --cookie-directory /config --auth-only --domain ${auth_domain}"
+   run_as "/opt/icloudpd/bin/icloudpd --username ${apple_id} --cookie-directory /config --auth-only --domain ${auth_domain} ${mfa_options}"
    if [ "${authentication_type}" = "MFA" ]
    then
       if [ "$(grep -c "X-APPLE-WEBAUTH-HSA-TRUST" "/config/${cookie_file}")" -eq 1 ]

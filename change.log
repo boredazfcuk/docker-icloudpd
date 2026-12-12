@@ -1,3 +1,21 @@
+12/12/2026
+
+ - Updated the packaged iCloudPD release to 1.36.2.
+ - Added the **mfa_no_auto_push** option to suppress the automatic trusted-device prompt before requesting an MFA code, and enabled the **adjusted** Live Photo video size for matching edited videos to edited stills.
+ - Documented iCloudPD's safer **auto_delete** behavior, including the initial baseline scan and the requirement for two complete scans and Recently Deleted confirmation before removing unchanged local files. When **skip_live_photos** is enabled, **delete_after_download** now leaves the Live Photo in iCloud because its video was skipped.
+ - The upstream update also fixes duplicate-name Live Photo video downloads, handles damaged or undated assets more safely, redacts sensitive sign-in request details from debug logs, and resolves Apple's sign-in 503 response while improving download throughput.
+
+28/11/2026
+
+ - Updated the packaged iCloudPD release from 1.32.3 to 1.35.0 and added a source-build Dockerfile that builds iCloudPD from upstream source with PR-1335 applied.
+ - Added support for XMP sidecars, including an XMP-only mode that creates sidecars without downloading media.
+ - Exposed iCloudPD options to skip screenshots, exclude filenames by pattern, customize the temporary download-file suffix, and save Live Photo videos, screenshots and regular videos to separate directories.
+
+25/10/2026
+
+ - Removed the unused `force_gid` setting; it has had no effect since the user/group changes in 2024.
+ - Fixed the local-user check so it matches the complete GID field in `/etc/passwd`, rather than treating a matching GID prefix as a match.
+
 15/10/2026
 
  - Fixed failed downloads being reported as successful, so no failure notification was ever sent. Every iCloudPD launch wrote `echo $?` inside a double-quoted run_as string, so the script expanded `$?` itself before iCloudPD had run, and the saved exit code was always 0. It's now escaped, so the inner shell records iCloudPD's real exit code
