@@ -43,6 +43,18 @@ assert_contains()
    esac
 }
 
+assert_not_contains()
+{
+   tests_run=$((tests_run + 1))
+   case "${2}" in
+      *"${3}"*)
+         tests_failed=$((tests_failed + 1))
+         printf 'FAIL %s\n     should not contain: %s\n     actual:             %s\n' "${1}" "${3}" "${2}"
+         ;;
+      *) printf 'ok   %s\n' "${1}" ;;
+   esac
+}
+
 ##### command_line_builder ######
 
 eval "$(extract_function shell_quote)"
@@ -99,6 +111,12 @@ assert_contains "command_line_builder: quotes screenshot output path" \
 assert_contains "command_line_builder: quotes video output path" \
    "${command_line}" "--video-directory '/downloads/Videos'"
 
+live_photo_size="adjusted"
+command_line_builder
+assert_contains "command_line_builder: accepts adjusted Live Photo videos" \
+   "${command_line}" "--live-photo-size adjusted"
+live_photo_size="original"
+
 screenshot_directory=""
 skip_screenshots="true"
 command_line_builder
@@ -117,6 +135,33 @@ skip_screenshots="false"
 live_photo_directory=""
 screenshot_directory=""
 video_directory=""
+
+##### generate_cookie #####
+
+eval "$(extract_function generate_cookie)"
+cookie_file="icloudpd_test_mfa_cookie_$$"
+auth_domain="com"
+apple_id="person@example.com"
+authentication_type="MFA"
+run_as()
+{
+   printf '%s' "${1}" > /tmp/icloudpd_test_auth_command
+   printf 'X-APPLE-WEBAUTH-HSA-TRUST' > "/config/${cookie_file}"
+}
+log_info() { :; }
+log_error() { :; }
+
+mfa_no_auto_push="true"
+generate_cookie
+assert_contains "generate_cookie: disables automatic MFA push when configured" \
+   "$(cat /tmp/icloudpd_test_auth_command)" "--mfa-no-auto-push"
+
+mfa_no_auto_push="false"
+generate_cookie
+assert_not_contains "generate_cookie: leaves automatic MFA push enabled by default" \
+   "$(cat /tmp/icloudpd_test_auth_command)" "--mfa-no-auto-push"
+
+rm -f "/config/${cookie_file}" "/config/${cookie_file}.bak" "/tmp/icloudpd_test_auth_command"
 
 ##### reauth_instructions #####
 

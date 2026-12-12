@@ -31,6 +31,8 @@ Currently, I only reccomend setting one container environment variable, TZ, as t
 
 **authentication_type**: This is the type of authentication that is enabled on your iCloud account. Valid values are 'MFA' if you have multifactor authentication enabled or 'Web' if you do not. If 'Web' is specified, then cookie generation is not required. Default: 'MFA'.
 
+**mfa_no_auto_push**: Set this to **true** to skip the automatic sign-in prompt sent to trusted Apple devices before iCloudPD asks for an MFA code. This is useful when receiving the code by SMS. Applies to both initial authentication and manual re-authentication. Default: false.
+
 **directory_permissions**: This specifies the permissions to set on the directories in your download destination. Default: 750.
 
 **file_permissions**: This specifies the permissions to set on the files in your download destination. Default: 640.
@@ -55,9 +57,9 @@ Currently, I only reccomend setting one container environment variable, TZ, as t
 
 **set_exif_datetime**: Write the DateTimeOriginal exif tag from file creation date. Warning: Setting this option will alter the local file and result in the original being downloaded again, with a de-duplication suffix added to the name. Default: false.
 
-**auto_delete**: Scans the "Recently Deleted" folder and deletes any files found in there. (If you restore the photo in iCloud, it will be downloaded again). Default: false.
+**auto_delete**: Enables iCloudPD's safe local cleanup. On the first complete run, iCloudPD records a hash baseline for existing local files matched to active assets and deletes nothing. A local file is eligible for deletion only after its iCloud asset ID is absent in two complete scans, the asset is confirmed in "Recently Deleted", and the file is unchanged and uniquely associated with that asset. Filtered or limited runs still download files but skip cleanup. Default: false.
 
-**delete_after_download**: After a file is successfully downloaded it is moved to the Recenlty Deleted folder. This configuration option cannot be used in conjunction with **auto_delete**. Default: false.
+**delete_after_download**: After a file is successfully downloaded it is moved to the Recently Deleted folder. This configuration option cannot be used in conjunction with **auto_delete**. If **skip_live_photos** is enabled, Live Photos are kept in iCloud because their video part was not downloaded. Default: false.
 
 **keep_icloud_recent_days**: Set this to an integer number to only keep the most recent *n* number of days. Setting this to 0 will remove all photos from iCloud. This configuration option cannot be used in conjunction with **delete_after_download**. Default: Not set (keep all).
 
@@ -65,9 +67,9 @@ Currently, I only reccomend setting one container environment variable, TZ, as t
 
 **photo_size**: Image size to download. Can be set to **original**, **medium**, **thumb**, **adjusted**, **alternative** or any combination of those five in a comma-separated string if multiple size types are to be downloaded e.g. **photo_size=original,adjusted**. Adjusted are the edited photos that can be made by using filters, or by using the markup tool in the Photos app. Alternative are RAW file types. Default: original.
 
-**skip_live_photos**: If this is set, it will skip downloading live photos. Default: false.
+**skip_live_photos**: If this is set, it will skip downloading the video part of Live Photos; the still image is still downloaded. Default: false.
 
-**live_photo_size**: Live photo file size to download. Can be set to **original**, **medium** or **thumb**. If skip_live_photos is set, this setting is redundant. Default: original.
+**live_photo_size**: Live Photo video size to download. Can be set to **original**, **medium**, **thumb** or **adjusted**. **adjusted** downloads the edited video to match the edited still image. If **skip_live_photos** is set, this setting is redundant. Default: original.
 
 **live_photo_directory**: Download the video part of Live Photos to this directory instead of alongside each photo. The configured folder structure is applied inside this directory. Leave unset to keep Live Photo videos next to their photos. Cannot be combined with **skip_live_photos**.
 
