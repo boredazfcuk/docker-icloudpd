@@ -13,8 +13,8 @@ run_as()
 }
 
 user="$(grep "^user=" /config/icloudpd.conf | awk -F= '{print $2}')"
-apple_id="$(grep apple_id /config/icloudpd.conf | awk -F= '{print $2}')"
-auth_china="$(grep auth_china /config/icloudpd.conf | awk -F= '{print $2}')"
+apple_id="$(grep "^apple_id=" /config/icloudpd.conf | awk -F= '{print $2}')"
+auth_china="$(grep "^auth_china=" /config/icloudpd.conf | awk -F= '{print $2}')"
 mfa_no_auto_push="$(grep -m1 '^mfa_no_auto_push=' /config/icloudpd.conf | cut -d= -f2-)"
 cookie_file="$(echo -n "${apple_id//[^a-z0-9_]/}")"
 auth_domain="com"
