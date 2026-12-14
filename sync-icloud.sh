@@ -1268,9 +1268,14 @@ download_albums()
    IFS="${OLDIFS}"
 }
 
+library_command_line()
+{
+   echo "--directory ${download_path}/${1} ${command_line#--directory ${download_path} }"
+}
+
 download_libraries()
 {
-   local libraries_to_download sync_log_start
+   local libraries_to_download sync_log_start library_command
    libraries_to_download="$(resolve_library_list)"
    # Clear log file for the download list to append to
    echo -n "" > /tmp/icloudpd/icloudpd_sync.log
@@ -1279,13 +1284,14 @@ download_libraries()
    do
       log_info "Downloading library: ${library}"
       sync_log_start="$(sync_log_next_line)"
+      library_command="$(library_command_line "${library}")"
       if [ "${libraries_with_dates}" = "true" ]
       then
-         log_debug "iCloudPD launch command: /opt/icloudpd/bin/icloudpd ${command_line} --log-level ${log_level} --folder-structure ${library}/${folder_structure} --library ${library} 2>/tmp/icloudpd/icloudpd_download_error"
-         run_as "(/opt/icloudpd/bin/icloudpd ${command_line} --log-level "${log_level}" --folder-structure "${library}/${folder_structure}" --library "${library}" 2>/tmp/icloudpd/icloudpd_download_error; echo \$? >/tmp/icloudpd/icloudpd_download_exit_code) | tee -a /tmp/icloudpd/icloudpd_sync.log"
+         log_debug "iCloudPD launch command: /opt/icloudpd/bin/icloudpd ${library_command} --log-level ${log_level} --folder-structure ${folder_structure} --library ${library} 2>/tmp/icloudpd/icloudpd_download_error"
+         run_as "(/opt/icloudpd/bin/icloudpd ${library_command} --log-level "${log_level}" --folder-structure "${folder_structure}" --library "${library}" 2>/tmp/icloudpd/icloudpd_download_error; echo \$? >/tmp/icloudpd/icloudpd_download_exit_code) | tee -a /tmp/icloudpd/icloudpd_sync.log"
       else
-         log_debug "iCloudPD launch command: /opt/icloudpd/bin/icloudpd ${command_line} --log-level ${log_level} --folder-structure ${library} --library ${library} 2>/tmp/icloudpd/icloudpd_download_error"
-         run_as "(/opt/icloudpd/bin/icloudpd ${command_line} --log-level "${log_level}" --folder-structure "${library}" --library "${library}" 2>/tmp/icloudpd/icloudpd_download_error; echo \$? >/tmp/icloudpd/icloudpd_download_exit_code) | tee -a /tmp/icloudpd/icloudpd_sync.log"
+         log_debug "iCloudPD launch command: /opt/icloudpd/bin/icloudpd ${library_command} --log-level ${log_level} --folder-structure none --library ${library} 2>/tmp/icloudpd/icloudpd_download_error"
+         run_as "(/opt/icloudpd/bin/icloudpd ${library_command} --log-level "${log_level}" --folder-structure none --library "${library}" 2>/tmp/icloudpd/icloudpd_download_error; echo \$? >/tmp/icloudpd/icloudpd_download_exit_code) | tee -a /tmp/icloudpd/icloudpd_sync.log"
       fi
       flag_incomplete_download "${sync_log_start}"
       if [ "$(cat /tmp/icloudpd/icloudpd_download_exit_code)" -ne 0 ]
