@@ -115,6 +115,15 @@ live_photo_size="adjusted"
 command_line_builder
 assert_contains "command_line_builder: accepts adjusted Live Photo videos" \
    "${command_line}" "--live-photo-size adjusted"
+
+eval "$(extract_function library_command_line)"
+library_command="$(library_command_line "SharedSync-ABC")"
+assert_contains "library_command_line: gives each library its own directory" \
+   "${library_command}" "--directory /downloads/SharedSync-ABC --cookie-directory /config"
+assert_not_contains "library_command_line: drops the shared download directory" \
+   "${library_command}" "--directory /downloads --"
+assert_contains "library_command_line: keeps the other options" \
+   "${library_command}" "--live-photo-size adjusted"
 live_photo_size="original"
 
 screenshot_directory=""
