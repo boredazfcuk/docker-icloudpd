@@ -108,6 +108,10 @@ initialise_script()
       skip_check=true
    fi
    log_info " | Skip download check: ${skip_check}"
+   if [ -n "${healthcheck_url}" ]
+   then
+      log_info " | Healthcheck pings: Enabled"
+   fi
    log_info " | Skip live photos: ${skip_live_photos}"
    if [ -n "${recent_only}" ]
    then
@@ -1027,6 +1031,7 @@ check_files()
    if [ "${check_exit_code}" -ne 0 ] || [ -s /tmp/icloudpd/icloudpd_check_error ]
    then
       log_error "Failed check for new files files"
+      check_failed=true
       log_error " - Can you log into ${icloud_domain} without receiving pop-up notifications?"
       log_error "Error debugging info:"
       log_error "$(cat /tmp/icloudpd/icloudpd_check_error)"
@@ -2580,6 +2585,31 @@ wait_for_next_download()
    fi
 }
 
+healthcheck_ping_url()
+{
+   # $1: empty for success, or "start" or "fail"
+   if [ -n "${1}" ]
+   then
+      echo "${healthcheck_url%/}/${1}"
+   else
+      echo "${healthcheck_url%/}"
+   fi
+}
+
+healthcheck_ping()
+{
+   # $1: empty for success, or "start" or "fail". $2: message sent as the ping body
+   if [ -z "${healthcheck_url}" ]
+   then
+      return 0
+   fi
+   if ! /usr/bin/curl --silent --fail --max-time 10 --retry 3 --output /dev/null --data-raw "${2}" "$(healthcheck_ping_url "${1}")"
+   then
+      # The URL is not logged: it identifies the check
+      log_warning "Healthcheck ping failed: ${1:-success}"
+   fi
+}
+
 synchronise_user()
 {
    log_info "Sync user: ${user}"
@@ -2594,6 +2624,7 @@ synchronise_user()
       download_time="$(date +%s -d '+15 minutes')"
       unset authentication_required
       log_info "Download starting at $(date +%H:%M:%S -d "@${download_start_time}")"
+      healthcheck_ping start
       source <(grep debug_logging "${config_file}")
       chown -R "${user_id}:${group_id}" "/config"
       check_keyring_exists
@@ -2609,6 +2640,7 @@ synchronise_user()
       if [ -n "${authentication_required}" ]
       then
          reauthentication_reminder
+         healthcheck_ping fail "Authentication required"
          unset remote_sync_complete_notification
          if [ "${single_pass:-false}" = "true" ]
          then
@@ -2657,6 +2689,8 @@ synchronise_user()
             if [ "${download_exit_code}" -gt 0 ] || [ -s /tmp/icloudpd/icloudpd_download_error ]
             then
                log_error "Failed to download new files"
+               healthcheck_ping fail "Failed to download new files: $(head -c 1000 /tmp/icloudpd/icloudpd_download_error)"
+               download_failed=true
                log_error " - Can you log into ${icloud_domain} without receiving pop-up notifications?"
                log_error "Error debugging info:"
                log_error "$(cat /tmp/icloudpd/icloudpd_download_error)"
@@ -2728,6 +2762,13 @@ synchronise_user()
          display_multifactor_authentication_expiry
       fi
       log_debug "iCloud login counter = ${login_counter}"
+      if [ "${check_failed:-false}" = "true" ]
+      then
+         healthcheck_ping fail "Failed check for new files: $(head -c 1000 /tmp/icloudpd/icloudpd_check_error)"
+      elif [ "${download_failed:-false}" = "false" ]
+      then
+         healthcheck_ping "" "Download complete"
+      fi
       download_end_time="$(date +'%s')"
       log_info "Download ended at $(date +%H:%M:%S -d "@${download_end_time}")"
       log_info "Total time taken: $(date +%H:%M:%S -u -d "@$((download_end_time - download_start_time))")"
@@ -2743,7 +2784,7 @@ synchronise_user()
          else
             log_info "Next download at $(date +%H:%M:%S -d "${sleep_time} seconds")"
          fi
-         unset check_exit_code check_files_count download_exit_code
+         unset check_exit_code check_files_count download_exit_code download_failed check_failed
          unset new_files
          wait_for_next_download "${sleep_time}"
       fi

@@ -370,5 +370,19 @@ assert_equals "download_photos: skip_download is not flagged" \
 unset FAKE_OUTPUT FAKE_EXIT
 rm -f /opt/icloudpd/bin/icloudpd /tmp/icloudpd/icloudpd_sync.log /tmp/icloudpd/icloudpd_download_exit_code /tmp/icloudpd/icloudpd_download_error
 
+##### healthcheck_ping_url #####
+
+eval "$(extract_function healthcheck_ping_url)"
+
+healthcheck_url="https://hc-ping.com/0f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b"
+assert_equals "healthcheck_ping_url: success pings the plain URL" \
+   "$(healthcheck_ping_url "")" "https://hc-ping.com/0f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b"
+assert_equals "healthcheck_ping_url: start" \
+   "$(healthcheck_ping_url start)" "https://hc-ping.com/0f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b/start"
+healthcheck_url="https://hc.example.com/ping/0f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b/"
+assert_equals "healthcheck_ping_url: fail, trailing slash dropped" \
+   "$(healthcheck_ping_url fail)" "https://hc.example.com/ping/0f1c2d3e-4b5a-6978-8a9b-0c1d2e3f4a5b/fail"
+unset healthcheck_url
+
 printf '\n%s test(s), %s failure(s)\n' "${tests_run}" "${tests_failed}"
 [ "${tests_failed}" -eq 0 ]
